@@ -1,0 +1,204 @@
+# requirements-quality.yml
+# NTT Data 機能仕様書チェック 6観点に基づく要件定義品質評価
+# 参考: https://www.nttdata.com/jp/ja/trends/data-insight/2024/1030/
+#
+# このファイルはフェーズごとに更新し、欠陥の検出・修正状況を追跡する。
+# status: open | fixed | accepted（意図的に許容）
+
+meta:
+  document: docs/requirements.md
+  evaluated_at: "2026-12-13"
+  evaluator: claude-sonnet-4-6
+  method: NTT Data 機能仕様書チェック 6観点
+  reference: https://www.nttdata.com/jp/ja/trends/data-insight/2024/1030/
+
+# ─────────────────────────────────────────
+# サマリ（計測値）
+# ─────────────────────────────────────────
+summary:
+  requirement_count: 12          # FR-01〜10, NFR-01, NFR-02
+  gwt_coverage:
+    with_gwt: 12
+    total: 12
+    pct: 100.0
+  defect_count:
+    成果物の欠如:         0
+    機能の漏れ:           0
+    記述内容_項目の漏れ:  0
+    不整合:               0
+    不明瞭な記述:         0
+    実装見積もり可能性:   0
+    total:                0
+
+# ─────────────────────────────────────────
+# 観点1: 成果物の欠如
+# ─────────────────────────────────────────
+deliverable_completeness:
+  result: pass
+  sections:
+    - { name: 目的,                   present: true }
+    - { name: 概要,                   present: true }
+    - { name: 境界値の確定,           present: true }
+    - { name: 機能要件（FR-01〜10）,  present: true }
+    - { name: 非機能要件,             present: true }
+    - { name: やらないこと,           present: true }
+    - { name: 品質ゲートチェックリスト, present: true }
+
+# ─────────────────────────────────────────
+# 観点2: 機能の漏れ
+# ─────────────────────────────────────────
+function_coverage:
+  result: pass
+  source: CLAUDE.md スコープ定義
+  mapping:
+    - { function: "コマンド名 escape での起動",    requirement: FR-01,  covered: true  }
+    - { function: "↑ キーで +1km/s",              requirement: FR-03,  covered: true  }
+    - { function: "f キーで倍率変更",              requirement: FR-04,  covered: true  }
+    - { function: "q キーで終了",                 requirement: FR-05,  covered: true  }
+    - { function: "v < 7.9 墜落判定",             requirement: FR-06,  covered: true  }
+    - { function: "7.9 ≤ v < 11.2 周回判定",      requirement: FR-07,  covered: true  }
+    - { function: "11.2 ≤ v < 16.7 地球脱出判定", requirement: FR-08,  covered: true  }
+    - { function: "v ≥ 16.7 太陽系脱出判定",      requirement: FR-09,  covered: true  }
+    - { function: "1000倍速でロケット分身",        requirement: FR-10,  covered: true  }
+    - { function: "go install でインストール可能", requirement: NFR-01, covered: true  }
+    - { function: "--legacy フラグ",               requirement: "削除（意図的）", covered: true }
+
+# ─────────────────────────────────────────
+# 観点3: 記述内容・項目の漏れ
+# ─────────────────────────────────────────
+description_completeness:
+  defects:
+    - id: DC-01
+      requirement: FR-02
+      missing: アニメーション自動開始タイミング
+      detail: >
+        TUI 起動直後からアニメーションが自動開始するかどうか明記されていない。
+        FR-01 受け入れ基準に「周回中のロケットが表示される」とあるため意図は読み取れるが、
+        要件として明示すべき。
+      severity: minor
+      status: fixed
+      fix: "FR-02 に「起動直後に自動開始される」受け入れ基準を追加"
+
+    - id: DC-02
+      requirement: FR-02
+      missing: ロケットの軌道半径（地球からの距離）
+      detail: >
+        「地球 ASCII アートの外側に表示される」とあるが、距離（半径）の定義がない。
+        レイアウト計算に必要な情報であり、設計ではなく要件レベルで制約を与えるべき。
+      severity: minor
+      status: fixed
+      fix: "FR-02 に「地球 ASCII アートと重ならない位置の円軌道上」という制約を追加"
+
+    - id: DC-03
+      requirement: NFR-02
+      missing: 最小端末サイズ以下での挙動
+      detail: >
+        端末が 80 列 × 24 行未満の場合に、クラッシュするのか、警告を表示するのか、
+        縮小表示するのかが未記載。テスト観点（狭い端末）はあるが要件として決まっていない。
+      severity: minor
+      status: fixed
+      fix: "NFR-02 に「クラッシュせず起動する（表示の崩れは許容）」の受け入れ基準を追加"
+
+    - id: DC-04
+      requirement: NFR-02
+      missing: 受け入れ基準（Given/When/Then 形式）
+      detail: >
+        NFR-02 は箇条書きのみで GWT 形式の受け入れ基準がない。
+        他の要件と評価基準を統一するために追加が必要。
+        これにより GWT カバレッジが 91.7% にとどまっている。
+      severity: minor
+      status: fixed
+      fix: "NFR-02 に GWT 形式の受け入れ基準 2 件を追加（正常起動・小端末）"
+
+# ─────────────────────────────────────────
+# 観点4: 不整合
+# ─────────────────────────────────────────
+consistency:
+  result: pass
+  checks:
+    - { target: "FR-04 倍率ステップ vs design.md MultiplierSteps",       consistent: true }
+    - { target: "FR-10 分身数（8機）vs design.md 分身ロジック",          consistent: true }
+    - { target: "FR-01 初期速度 8.0 km/s vs FR-07 周回条件（7.9〜11.2）", consistent: true }
+    - { target: "境界値表 vs FR-06〜09 各条件式",                        consistent: true }
+
+# ─────────────────────────────────────────
+# 観点5: 不明瞭な記述
+# ─────────────────────────────────────────
+ambiguity:
+  defects:
+    - id: AM-01
+      requirement: FR-02
+      term: "継続的に移動する"
+      detail: >
+        更新頻度・フレームレートの基準が不明。
+        「60fps 相当のティック間隔で更新される」など、観測可能な形に言い換えるべき。
+        ただし TUI の更新はフレームレートではなくティック間隔で管理するため、
+        「操作やティックのたびに再描画される」程度の記述でも可。
+      severity: minor
+      status: fixed
+      fix: "「1 秒間何も操作しないとき、ロケットの位置が変化している（静止しない）」に言い換え"
+
+    - id: AM-02
+      requirement: FR-05
+      term: "カーソルが通常表示に戻り"
+      detail: >
+        「通常表示」の定義が不明。
+        Bubble Tea が端末を raw モードから復元することを意味するが、
+        「ターミナルが raw モードから通常モードに復元される」と言い換えるか、
+        または観察可能な結果（例: 文字入力が可能になる）で表現すべき。
+      severity: minor
+      status: fixed
+      fix: "「端末が raw モードから通常モードに復元され」に言い換え"
+
+    - id: AM-03
+      requirement: FR-05
+      term: "ターミナルの入力が使える状態になる"
+      detail: >
+        合格判定の方法が不明。
+        「プロンプトが表示され、次のコマンドを入力できる」など
+        テスターが実際に確認できる形に具体化すべき。
+      severity: minor
+      status: fixed
+      fix: "「シェルプロンプトが表示されて次のコマンドを入力できる」に言い換え"
+
+# ─────────────────────────────────────────
+# 観点6: 実装見積もり可能性
+# （FP算出可能性をクソアプリ向けに読み替え）
+# ─────────────────────────────────────────
+estimability:
+  result: mostly_pass
+  calculable_items:
+    - { item: "機能数（FR）",       value: 10, defined: true  }
+    - { item: "操作キー数",         value: 3,  defined: true  }   # ↑, f, q
+    - { item: "状態数",             value: 4,  defined: true  }   # 墜落/周回/地球脱出/太陽系脱出
+    - { item: "分身ロケット数",     value: 8,  defined: true  }
+    - { item: "地球 ASCII アート寸法", value: null, defined: false }
+  defects:
+    - id: ES-01
+      target: 地球 ASCII アートの寸法（行数・列数）
+      detail: >
+        地球 ASCII アートの具体的な行数・列数が未定義。
+        ロケットの軌道半径計算や画面レイアウト（ステータス表示領域の確保）の
+        見積もりに不確実性が残る。設計フェーズで確定すれば許容範囲だが、
+        要件に「端末最小サイズ 80x24 に収まること」という制約があるため、
+        要件レベルでサイズ上限を示すことが望ましい。
+      severity: minor
+      status: fixed
+      fix: "FR-02 に「80列×24行で全要素が画面内に収まる」受け入れ基準を追加。具体的な寸法は設計フェーズに委ねる"
+
+# ─────────────────────────────────────────
+# GWT カバレッジ詳細
+# ─────────────────────────────────────────
+gwt_coverage_detail:
+  - { id: FR-01,  gwt_count: 2, has_gwt: true  }
+  - { id: FR-02,  gwt_count: 2, has_gwt: true  }
+  - { id: FR-03,  gwt_count: 3, has_gwt: true  }
+  - { id: FR-04,  gwt_count: 3, has_gwt: true  }
+  - { id: FR-05,  gwt_count: 1, has_gwt: true  }
+  - { id: FR-06,  gwt_count: 1, has_gwt: true  }
+  - { id: FR-07,  gwt_count: 2, has_gwt: true  }
+  - { id: FR-08,  gwt_count: 2, has_gwt: true  }
+  - { id: FR-09,  gwt_count: 1, has_gwt: true  }
+  - { id: FR-10,  gwt_count: 2, has_gwt: true  }
+  - { id: NFR-01, gwt_count: 1, has_gwt: true  }
+  - { id: NFR-02, gwt_count: 2, has_gwt: true  }  # DC-04 修正済み

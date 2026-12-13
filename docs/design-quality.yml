@@ -1,0 +1,197 @@
+# design-quality.yml
+# 設計フェーズの品質評価
+#
+# 評価軸の定義
+# ─────────────────────────────────────────
+# 設計の目的は「How（どう作るか）を決めること」。
+# 後続工程（実装・テスト）が滞らないかを判定するため、以下 4 軸で評価する。
+#
+#   軸1 実装決定完全性: 実装者が追加の設計判断をせずにコードを書き始められるか？
+#   軸2 テスタビリティ: この設計からテストコードを書けるか？
+#   軸3 整合性:         設計書間・要件と設計の間に矛盾がないか？
+#   軸4 不明瞭な記述:  複数の実装者が読んで異なる実装をしてしまう記述がないか？
+#
+# 軸1〜2 は設計フェーズ固有（要件フェーズには不在）。
+# 軸3〜4 は NTT Data 6観点の「不整合」「不明瞭な記述」に相当し、フェーズをまたいで有効。
+
+meta:
+  document: docs/design.md
+  evaluated_at: "2026-12-13"
+  evaluator: claude-sonnet-4-6
+  method: 実装者視点の設計品質評価（4軸）
+
+# ─────────────────────────────────────────
+# サマリ（計測値）
+# ─────────────────────────────────────────
+summary:
+  defect_count:
+    実装決定完全性:  0
+    テスタビリティ:  0
+    整合性:          0
+    不明瞭な記述:    0
+    total:           0
+
+  # 未確定定数の割合（実装者が値を決める必要があるもの）
+  undecided_constants:
+    decided:   6    # MultiplierSteps, 分身数(8), 初期速度(8.0), BaseAngularVelocity, Tick間隔, 軌道半径rx/ry
+    undecided: 0
+    pct_decided: 100.0
+
+  # インターフェース定義カバレッジ（関数シグネチャが揃っているパッケージ）
+  interface_coverage:
+    fully_specified:   3    # physics, game, ui
+    partially_specified: 0
+    total_packages:    3
+    pct: 100.0
+
+  # 要件カバレッジ（更新後の requirements.md との対応）
+  requirements_coverage:
+    fully_mapped:    12
+    partially_mapped: 0
+    total:           12
+    pct_full: 100.0
+
+# ─────────────────────────────────────────
+# 軸1: 実装決定完全性
+# 問い: 実装者が追加の設計判断をせずにコードを書き始められるか？
+# ─────────────────────────────────────────
+implementation_completeness:
+  defects:
+    - id: IC-01
+      location: "design.md §4.2"
+      target: BaseAngularVelocity の値
+      detail: >
+        「例: 2π / 4秒 ≒ 1.57 rad/s」と「例」として示されており確定していない。
+        実装者がこの値を決めると、ロケットの速さがまちまちになる。
+        1 周に何秒かけるかは UX に直結するため、設計フェーズで確定すべき。
+      severity: major
+      status: fixed
+      fix: "§4.2 に BaseAngularVelocity = π/2 rad/s（1周4秒）として確定"
+
+    - id: IC-02
+      location: "design.md §4.2"
+      target: Bubble Tea ティック間隔 T
+      detail: >
+        「例: 50ms」として示されており確定していない。
+        Δangle = BaseAngularVelocity * Multiplier * T の計算に直接影響する。
+        IC-01 と組み合わさると、実装者が 2 つの値を同時に決めることになり
+        バグの温床になる。
+      severity: major
+      status: fixed
+      fix: "§4.2 に T = 50ms として確定。dt 単位を秒と明記"
+
+    - id: IC-03
+      location: "design.md §5"
+      target: ロケットの表示文字
+      detail: >
+        TUI レイアウト例に 🚀 が使われているが、設計書本文には
+        「🚀 または ASCII」と未決定のまま。
+        絵文字は端末によって 2 列幅になるため、レイアウト計算に影響する。
+        どちらを使うか、またはどう切り替えるかを決める必要がある。
+      severity: minor
+      status: fixed
+      fix: "§2.3 に「ロケット表示文字: 🚀（2 列幅）」として確定"
+
+    - id: IC-04
+      location: "design.md §2"
+      target: 状態名の表示テキスト（画面表示文字列）
+      detail: >
+        Go コードの State 定数名（StateCrash など）は定義されているが、
+        画面に表示する文字列（「墜落」「地球周回」「地球脱出」「太陽系脱出」）が
+        設計書に明記されていない。
+        レイアウト例に「地球周回」が 1 件示されているのみ。
+        4 状態すべての表示文字列を設計書に定義すべき。
+      severity: minor
+      status: fixed
+      fix: "§2.3 に StateText マップとして 4 状態の表示文字列を明記"
+
+    - id: IC-05
+      location: "design.md §1"
+      target: view.go の関数インターフェース
+      detail: >
+        view.go は「ASCII アートレンダリング」とだけ記載されており、
+        tui.go から呼び出す関数のシグネチャが一切定義されていない。
+        tui.go（Bubble Tea の View メソッド）が view.go をどう使うか、
+        渡す引数（GameState？string？）が不明で、実装者が設計判断を迫られる。
+      severity: major
+      status: fixed
+      fix: "§2.3 に RenderFrame(g game.GameState, width, height int) string を定義"
+
+    - id: IC-06
+      location: "design.md §4.1"
+      target: 軌道半径 r
+      detail: >
+        周回位置計算式 x = cx + r * sin(angle) に登場する r が未定義。
+        また requirements.md FR-02 の受け入れ基準「地球 ASCII アートと重ならない位置」
+        を満たすには、地球 ASCII アートの寸法から r を導出する必要があるが、
+        その手順が設計書に記載されていない。
+      severity: major
+      status: fixed
+      fix: "§4.1 に rx=12, ry=5 を EarthArt 寸法から導出した値として確定。80×24 収まり計算を追記"
+
+# ─────────────────────────────────────────
+# 軸2: テスタビリティ
+# 問い: この設計からテストコードを書けるか？
+# ─────────────────────────────────────────
+testability:
+  well_defined:
+    - { target: "physics.DetermineState",   reason: "純粋関数・外部依存なし・入出力が明確" }
+    - { target: "game.GameState 操作メソッド", reason: "イミュータブル・副作用なし・入出力が明確" }
+  defects:
+    - id: TE-01
+      location: "design.md §2.2 / test-cases.md TC-G-12"
+      target: Tick(dt float64) の dt 単位
+      detail: >
+        dt の単位が設計書に明記されていない（秒？ミリ秒？）。
+        TC-G-12 は「Tick(dt=1.0)」としているが、dt が秒なら 1 周 4 秒相当、
+        ミリ秒なら 1000 秒相当になり、テストの期待値の根拠が変わる。
+        IC-01（BaseAngularVelocity）・IC-02（T）とも連動する問題。
+      severity: major
+      status: fixed
+      fix: "§4.2 に「dt の単位は秒」と明記。TC-G-12 の dt=0.05 が正しいことを確認"
+
+# ─────────────────────────────────────────
+# 軸3: 整合性
+# 問い: 設計書間・要件と設計の間に矛盾がないか？
+# ─────────────────────────────────────────
+consistency:
+  no_contradiction_found:
+    - { check: "FR-04 倍率ステップ vs MultiplierSteps 定義",     result: consistent }
+    - { check: "FR-10 分身数（8機）vs 分身描画ロジック",         result: consistent }
+    - { check: "FR-01 初期速度 8.0 vs 状態遷移表（Orbit始まり）", result: consistent }
+  defects:
+    - id: CI-01
+      location: "design.md §6（要件との対応表）"
+      target: requirements.md 更新後の新規受け入れ基準 5 件
+      detail: >
+        欠陥修正時（DC-01/02/03/ES-01）に requirements.md に追加した
+        受け入れ基準に対応する設計要素が design.md に存在しない。
+        対応表の「対応しない要件: 0 件」は現状では誤り。
+
+        未対応の受け入れ基準:
+          FR-02-AC3: 「地球 ASCII アートと重ならない位置の円軌道」（← IC-06 とも関連）
+          FR-02-AC4: 「80列×24行で全要素が画面内に収まる」
+          FR-02-AC1: 「起動直後にアニメーションが自動開始」
+          NFR-02-AC2: 「80列×24行未満でもクラッシュしない」
+      severity: major
+      status: fixed
+      fix: "§6 要件対応表を FR-02 を AC 単位・NFR-02 を AC 単位に分解して更新"
+
+# ─────────────────────────────────────────
+# 軸4: 不明瞭な記述
+# 問い: 複数の実装者が読んで異なる実装をしてしまう記述がないか？
+# ─────────────────────────────────────────
+ambiguity:
+  defects:
+    - id: AM-01
+      location: "design.md §5"
+      term: "地球 ASCII アートは画面中央に固定"
+      detail: >
+        「中央」の基準が不明。
+        候補 A: 端末全体（80×24）の中央。
+        候補 B: ステータス行・キーガイド行を除いた表示領域の中央。
+        A と B では地球の y 座標が異なり、ロケットの軌道座標も変わる。
+        2 人の実装者が読んで異なる実装をしやすい典型的な曖昧表現。
+      severity: minor
+      status: fixed
+      fix: "§5 に「プレイエリア（ステータス行・キーガイド行・余白を除いた領域）の中央」と定義"
