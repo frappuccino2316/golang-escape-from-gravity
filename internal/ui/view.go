@@ -10,14 +10,27 @@ import (
 )
 
 const (
-	orbitRX = 12 // 軌道の横半径（cols）
-	orbitRY = 5  // 軌道の縦半径（rows）
+	orbitRX = 12
+	orbitRY = 5
 )
 
-var EarthArt = []string{
-	"   .-~~~-.",
-	" (  EARTH  )",
-	"   '-----'",
+// SceneArt はシーンごとの中央天体 ASCII アート。
+var SceneArt = map[game.Scene][]string{
+	game.SceneEarth: {
+		"   .-~~~-.",
+		" (  EARTH  )",
+		"   '-----'",
+	},
+	game.SceneSolar: {
+		"  . * . * .",
+		" ( THE SUN )",
+		"  . * . * .",
+	},
+	game.SceneGalaxy: {
+		"  .MILKY WAY.",
+		"( GALAXY !!! )",
+		"  .~~~~~~~~~.",
+	},
 }
 
 var StateText = map[physics.State]string{
@@ -25,6 +38,31 @@ var StateText = map[physics.State]string{
 	physics.StateOrbit:       "地球周回",
 	physics.StateEarthEscape: "地球脱出",
 	physics.StateSolarEscape: "太陽系脱出",
+}
+
+// transitionDest は遷移先の表示テキストを返す。
+var transitionDest = map[game.Scene]string{
+	game.SceneSolar:  "THE SUN",
+	game.SceneGalaxy: "GALAXY",
+}
+
+// centerArt は現在のシーンまたは遷移アニメーションのアートを返す。
+func centerArt(g game.GameState) []string {
+	if !g.IsTransitioning() {
+		return SceneArt[g.Scene]
+	}
+	pct := g.TransitionTick * 100 / game.TransitionDuration
+	if pct > 100 {
+		pct = 100
+	}
+	filled := pct / 10
+	bar := "[" + strings.Repeat("#", filled) + strings.Repeat(".", 10-filled) + "]"
+	dest := transitionDest[g.TargetScene]
+	return []string{
+		">>>> ESCAPE >>>>",
+		"heading to " + dest,
+		bar,
+	}
 }
 
 // RenderFrame は width×height のターミナルに対してフレームを文字列で返す。
@@ -36,9 +74,11 @@ func RenderFrame(g game.GameState, width, height int) string {
 	cx := width / 2
 	cy := playH / 2
 
+	art := centerArt(g)
+
 	var sb strings.Builder
 	for row := 0; row < playH; row++ {
-		sb.WriteString(renderRow(g, row, cx, cy, width))
+		sb.WriteString(renderRow(g, art, row, cx, cy, width))
 		sb.WriteByte('\n')
 	}
 
@@ -48,16 +88,16 @@ func RenderFrame(g game.GameState, width, height int) string {
 	return sb.String()
 }
 
-func renderRow(g game.GameState, row, cx, cy, width int) string {
+func renderRow(g game.GameState, art []string, row, cx, cy, width int) string {
 	cells := make([]string, width)
 	for i := range cells {
 		cells[i] = " "
 	}
 
-	// 地球アート
-	earthTop := cy - len(EarthArt)/2
-	for artRow, line := range EarthArt {
-		if earthTop+artRow != row {
+	// 中央天体アート
+	artTop := cy - len(art)/2
+	for artRow, line := range art {
+		if artTop+artRow != row {
 			continue
 		}
 		runes := []rune(line)
@@ -80,7 +120,7 @@ func renderRow(g game.GameState, row, cx, cy, width int) string {
 		}
 		if col >= 0 && col < width-1 {
 			cells[col] = "🚀"
-			cells[col+1] = "" // 🚀 は 2 cols 幅
+			cells[col+1] = ""
 		}
 	}
 

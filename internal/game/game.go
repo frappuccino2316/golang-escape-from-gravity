@@ -9,6 +9,16 @@ import (
 const (
 	BaseAngularVelocity = math.Pi / 2 // rad/s（1周 = 4秒）
 	InitialVelocity     = 8.0
+	TransitionDuration  = 30 // tick数（約1.5秒 @50ms/tick）
+)
+
+// Scene は現在の表示シーン（物理 State と分離）。
+type Scene int
+
+const (
+	SceneEarth  Scene = iota // 地球周回
+	SceneSolar               // 太陽系
+	SceneGalaxy              // 銀河系
 )
 
 // MultiplierSteps は f キーで順に切り替わる倍率リスト。
@@ -20,6 +30,21 @@ type GameState struct {
 	MultiplierIndex int
 	Angle           float64 // ラジアン（0 = 12時方向）
 	State           physics.State
+	Scene           Scene // 現在描画しているシーン
+	TargetScene     Scene // 遷移先シーン（Scene と一致すれば遷移なし）
+	TransitionTick  int   // 遷移アニメーションの進行カウント
+}
+
+// sceneFor は physics.State からあるべき Scene を返す。
+func sceneFor(s physics.State) Scene {
+	switch s {
+	case physics.StateEarthEscape:
+		return SceneSolar
+	case physics.StateSolarEscape:
+		return SceneGalaxy
+	default:
+		return SceneEarth
+	}
 }
 
 func NewGameState() GameState {
@@ -29,6 +54,9 @@ func NewGameState() GameState {
 		MultiplierIndex: 0,
 		Angle:           0,
 		State:           physics.DetermineState(v),
+		Scene:           SceneEarth,
+		TargetScene:     SceneEarth,
+		TransitionTick:  0,
 	}
 }
 
@@ -37,9 +65,14 @@ func (g GameState) Multiplier() int {
 }
 
 // IncrementVelocity は速度を +1km/s して状態を更新する。
+// シーン変更が必要なら遷移を開始する。
 func (g GameState) IncrementVelocity() GameState {
 	g.Velocity += 1.0
 	g.State = physics.DetermineState(g.Velocity)
+	if newTarget := sceneFor(g.State); newTarget != g.TargetScene {
+		g.TargetScene = newTarget
+		g.TransitionTick = 1
+	}
 	return g
 }
 
@@ -51,9 +84,21 @@ func (g GameState) IncrementMultiplier() GameState {
 	return g
 }
 
-// Tick は dt 秒分の角度変化を加算する。
+// Tick は dt 秒分の角度変化を加算し、遷移アニメーションを進める。
 func (g GameState) Tick(dt float64) GameState {
 	g.Angle += BaseAngularVelocity * float64(g.Multiplier()) * dt
 	g.Angle = math.Mod(g.Angle, 2*math.Pi)
+	if g.Scene != g.TargetScene {
+		g.TransitionTick++
+		if g.TransitionTick > TransitionDuration {
+			g.Scene = g.TargetScene
+			g.TransitionTick = 0
+		}
+	}
 	return g
+}
+
+// IsTransitioning はシーン遷移アニメーション中かどうかを返す。
+func (g GameState) IsTransitioning() bool {
+	return g.Scene != g.TargetScene
 }

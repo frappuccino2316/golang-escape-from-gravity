@@ -172,3 +172,84 @@ func TestTickAngleNormalization(t *testing.T) {
 		t.Errorf("TC-G-14: Angle %v not in [0, 2π)", g.Angle)
 	}
 }
+
+// --- シーン遷移テスト ---
+
+func TestNewGameStateScene(t *testing.T) {
+	// TC-G-15: 初期シーン = SceneEarth、遷移なし
+	g := NewGameState()
+	if g.Scene != SceneEarth {
+		t.Errorf("Scene = %v, want SceneEarth", g.Scene)
+	}
+	if g.TargetScene != SceneEarth {
+		t.Errorf("TargetScene = %v, want SceneEarth", g.TargetScene)
+	}
+	if g.IsTransitioning() {
+		t.Errorf("should not be transitioning initially")
+	}
+}
+
+func TestIncrementVelocityTriggersEarthToSolar(t *testing.T) {
+	// TC-G-16: v が 11.2 を超えたとき TargetScene = SceneSolar、遷移開始
+	g := NewGameState()
+	g.Velocity = 11.0
+	g.State = physics.DetermineState(11.0)
+	g = g.IncrementVelocity() // → 12.0, StateEarthEscape
+	if g.TargetScene != SceneSolar {
+		t.Errorf("TargetScene = %v, want SceneSolar", g.TargetScene)
+	}
+	if g.TransitionTick != 1 {
+		t.Errorf("TransitionTick = %v, want 1", g.TransitionTick)
+	}
+	if !g.IsTransitioning() {
+		t.Errorf("should be transitioning after crossing 11.2")
+	}
+}
+
+func TestIncrementVelocityTriggersGalaxy(t *testing.T) {
+	// TC-G-17: v が 16.7 を超えたとき TargetScene = SceneGalaxy
+	g := NewGameState()
+	g.Velocity = 16.0
+	g.State = physics.DetermineState(16.0)
+	g.Scene = SceneSolar
+	g.TargetScene = SceneSolar
+	g = g.IncrementVelocity() // → 17.0, StateSolarEscape
+	if g.TargetScene != SceneGalaxy {
+		t.Errorf("TargetScene = %v, want SceneGalaxy", g.TargetScene)
+	}
+}
+
+func TestTickAdvancesTransition(t *testing.T) {
+	// TC-G-18: 遷移中に Tick すると TransitionTick が増加する
+	g := NewGameState()
+	g.Velocity = 11.0
+	g.State = physics.DetermineState(11.0)
+	g = g.IncrementVelocity() // TransitionTick = 1
+	g = g.Tick(0.05)
+	if g.TransitionTick != 2 {
+		t.Errorf("TransitionTick = %v, want 2", g.TransitionTick)
+	}
+	if g.Scene != SceneEarth {
+		t.Errorf("Scene should still be SceneEarth during transition")
+	}
+}
+
+func TestTickCompletesTransition(t *testing.T) {
+	// TC-G-19: TransitionDuration tick 後に Scene が TargetScene になる
+	g := NewGameState()
+	g.Velocity = 11.0
+	g.State = physics.DetermineState(11.0)
+	g = g.IncrementVelocity() // TransitionTick = 1, TargetScene = Solar
+	for i := 0; i <= TransitionDuration; i++ {
+		g = g.Tick(0.05)
+	}
+	if g.Scene != SceneSolar {
+		t.Errorf("Scene = %v, want SceneSolar after transition", g.Scene)
+	}
+	if g.IsTransitioning() {
+		t.Errorf("should not be transitioning after completion")
+	}
+	if g.TransitionTick != 0 {
+		t.Errorf("TransitionTick = %v, want 0 after completion", g.TransitionTick)
+	}
+}
