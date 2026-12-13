@@ -19,6 +19,7 @@ const (
 	SceneEarth  Scene = iota // 地球周回
 	SceneSolar               // 太陽系
 	SceneGalaxy              // 銀河系
+	SceneVoid                // 銀河系脱出（虚無）
 )
 
 // MultiplierSteps は f キーで順に切り替わる倍率リスト。
@@ -33,6 +34,7 @@ type GameState struct {
 	Scene           Scene // 現在描画しているシーン
 	TargetScene     Scene // 遷移先シーン（Scene と一致すれば遷移なし）
 	TransitionTick  int   // 遷移アニメーションの進行カウント
+	VoidTick        int   // SceneVoid でのロケット漂流カウント
 }
 
 // sceneFor は physics.State からあるべき Scene を返す。
@@ -42,6 +44,8 @@ func sceneFor(s physics.State) Scene {
 		return SceneSolar
 	case physics.StateSolarEscape:
 		return SceneGalaxy
+	case physics.StateBeyondGalaxy:
+		return SceneVoid
 	default:
 		return SceneEarth
 	}
@@ -57,6 +61,7 @@ func NewGameState() GameState {
 		Scene:           SceneEarth,
 		TargetScene:     SceneEarth,
 		TransitionTick:  0,
+		VoidTick:        0,
 	}
 }
 
@@ -84,7 +89,7 @@ func (g GameState) IncrementMultiplier() GameState {
 	return g
 }
 
-// Tick は dt 秒分の角度変化を加算し、遷移アニメーションを進める。
+// Tick は dt 秒分の角度変化を加算し、遷移・漂流を進める。
 func (g GameState) Tick(dt float64) GameState {
 	g.Angle += BaseAngularVelocity * float64(g.Multiplier()) * dt
 	g.Angle = math.Mod(g.Angle, 2*math.Pi)
@@ -94,6 +99,9 @@ func (g GameState) Tick(dt float64) GameState {
 			g.Scene = g.TargetScene
 			g.TransitionTick = 0
 		}
+	}
+	if g.Scene == SceneVoid {
+		g.VoidTick++
 	}
 	return g
 }

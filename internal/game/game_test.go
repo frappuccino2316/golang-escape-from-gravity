@@ -234,6 +234,39 @@ func TestTickAdvancesTransition(t *testing.T) {
 	}
 }
 
+func TestIncrementVelocityTriggersVoid(t *testing.T) {
+	// TC-G-20: v が 30.0 を超えたとき TargetScene = SceneVoid
+	g := NewGameState()
+	g.Velocity = 29.0
+	g.State = physics.DetermineState(29.0)
+	g.Scene = SceneGalaxy
+	g.TargetScene = SceneGalaxy
+	g = g.IncrementVelocity() // → 30.0, StateBeyondGalaxy
+	if g.TargetScene != SceneVoid {
+		t.Errorf("TargetScene = %v, want SceneVoid", g.TargetScene)
+	}
+}
+
+func TestVoidTickIncrements(t *testing.T) {
+	// TC-G-21: SceneVoid のとき Tick が VoidTick を増加させる
+	g := NewGameState()
+	g.Scene = SceneVoid
+	g.TargetScene = SceneVoid
+	g = g.Tick(0.05)
+	if g.VoidTick != 1 {
+		t.Errorf("VoidTick = %v, want 1", g.VoidTick)
+	}
+}
+
+func TestVoidTickDoesNotIncrementOutsideVoid(t *testing.T) {
+	// TC-G-22: SceneVoid 以外では VoidTick が増加しない
+	g := NewGameState() // SceneEarth
+	g = g.Tick(0.05)
+	if g.VoidTick != 0 {
+		t.Errorf("VoidTick = %v, want 0 outside SceneVoid", g.VoidTick)
+	}
+}
+
 func TestTickCompletesTransition(t *testing.T) {
 	// TC-G-19: TransitionDuration tick 後に Scene が TargetScene になる
 	g := NewGameState()

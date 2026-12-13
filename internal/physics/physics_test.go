@@ -28,6 +28,12 @@ func TestDetermineState(t *testing.T) {
 		{"solar escape lower", 16.7, StateSolarEscape},
 		// TC-P-10: 太陽系脱出（代表値）
 		{"solar escape typical", 20.0, StateSolarEscape},
+		// TC-P-11: 太陽系脱出上限
+		{"solar escape upper", 29.9, StateSolarEscape},
+		// TC-P-12: 銀河系脱出下限
+		{"beyond galaxy lower", 30.0, StateBeyondGalaxy},
+		// TC-P-13: 銀河系脱出（代表値）
+		{"beyond galaxy typical", 50.0, StateBeyondGalaxy},
 	}
 
 	for _, tt := range tests {

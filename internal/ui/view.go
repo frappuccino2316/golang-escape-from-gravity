@@ -31,19 +31,25 @@ var SceneArt = map[game.Scene][]string{
 		"( GALAXY !!! )",
 		"  .~~~~~~~~~.",
 	},
+	game.SceneVoid: {
+		"  *  .    *  ",
+		" .   ...   . ",
+		"  *    .  *  ",
+	},
 }
 
 var StateText = map[physics.State]string{
-	physics.StateCrash:       "墜落",
-	physics.StateOrbit:       "地球周回",
-	physics.StateEarthEscape: "地球脱出",
-	physics.StateSolarEscape: "太陽系脱出",
+	physics.StateCrash:        "墜落",
+	physics.StateOrbit:        "地球周回",
+	physics.StateEarthEscape:  "地球脱出",
+	physics.StateSolarEscape:  "太陽系脱出",
+	physics.StateBeyondGalaxy: "虚無",
 }
 
-// transitionDest は遷移先の表示テキストを返す。
 var transitionDest = map[game.Scene]string{
 	game.SceneSolar:  "THE SUN",
 	game.SceneGalaxy: "GALAXY",
+	game.SceneVoid:   "THE VOID",
 }
 
 // centerArt は現在のシーンまたは遷移アニメーションのアートを返す。
@@ -63,6 +69,13 @@ func centerArt(g game.GameState) []string {
 		"heading to " + dest,
 		bar,
 	}
+}
+
+// orbitRadii は現在の軌道半径を返す。
+// SceneVoid では VoidTick に応じて徐々に広がり、ロケットが画面外へ消える。
+func orbitRadii(g game.GameState) (rx, ry int) {
+	drift := g.VoidTick / 5
+	return orbitRX + drift, orbitRY + drift/4
 }
 
 // RenderFrame は width×height のターミナルに対してフレームを文字列で返す。
@@ -111,10 +124,11 @@ func renderRow(g game.GameState, art []string, row, cx, cy, width int) string {
 		break
 	}
 
-	// ロケット描画
+	// ロケット描画（SceneVoid では軌道が徐々に広がる）
+	rx, ry := orbitRadii(g)
 	for _, angle := range rocketAngles(g) {
-		col := cx + int(math.Round(float64(orbitRX)*math.Sin(angle)))
-		rRow := cy - int(math.Round(float64(orbitRY)*math.Cos(angle)))
+		col := cx + int(math.Round(float64(rx)*math.Sin(angle)))
+		rRow := cy - int(math.Round(float64(ry)*math.Cos(angle)))
 		if rRow != row {
 			continue
 		}
